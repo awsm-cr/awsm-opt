@@ -72,7 +72,7 @@ describe Awsm::Opt::DeadCodeEliminationPass do
     opt_mod = parse_wat(wat)
     res = Awsm::Opt::DeadCodeEliminationPass.new.run(opt_mod)
     res.changed?.should be_true
-    res.changes.should eq(3)
+    res.changes.should eq(4) # three functions and the type only they had
     opt_mod.functions.size.should eq(5)
     opt_mod.start.should eq(2_u32)
     opt_mod.exports[0].index.should eq(3_u32)
@@ -111,7 +111,7 @@ describe Awsm::Opt::DeadCodeEliminationPass do
     opt_mod = parse_wat(wat)
     res = Awsm::Opt::DeadCodeEliminationPass.new.run(opt_mod)
     res.changed?.should be_true
-    res.changes.should eq(2)
+    res.changes.should eq(3) # two functions and the type only they had
     opt_mod.import_func_count.should eq(1_u32)
     opt_mod.functions.size.should eq(1)
     opt_mod.exports[0].index.should eq(1_u32)

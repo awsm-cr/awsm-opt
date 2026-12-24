@@ -55,7 +55,7 @@ describe Awsm::Opt::PassPipeline do
       WAT
 
     raw_mod = parse_wat(wat)
-    raw_mod.custom_sections << Awsm::AST::CustomSection.new("name", Bytes.new(64, 0x41_u8))
+    raw_mod.custom_sections << Awsm::AST::CustomSection.new("name", Bytes[0, 5, 4, 0x74, 0x65, 0x73, 0x74]) # module name "test"
     raw_mod.custom_sections << Awsm::AST::CustomSection.new(".debug_line", Bytes.new(128, 0x42_u8))
     raw_mod.custom_sections << Awsm::AST::CustomSection.new("custom_meta", Bytes.new(32, 0x43_u8))
     raw_bytes = Awsm::Binary::Encoder.encode(raw_mod)
