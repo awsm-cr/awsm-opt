@@ -182,7 +182,6 @@ module Awsm::Opt
         mod.imports << Awsm::AST::Import.new(
           imp_mod,
           imp_name,
-          Awsm::AST::Import::ImportKind::Global,
           Awsm::AST::Import::GlobalImport.new(global_type)
         )
         # Adding a global import shifts all defined global indices (>= old_import_globals) by +1.
@@ -277,7 +276,6 @@ module Awsm::Opt
            Awsm::AST::TryTableInstruction,
            Awsm::AST::BrInstruction,
            Awsm::AST::BrTableInstruction,
-           Awsm::AST::BrOnNullInstruction,
            Awsm::AST::GcBrOnCastInstruction,
            Awsm::AST::CallInstruction,
            Awsm::AST::CallIndirectInstruction,
@@ -323,6 +321,10 @@ module Awsm::Opt
 
       mod.globals.map! do |global|
         Awsm::AST::Global.new(global.global_type, shift_global_refs(global.init, threshold))
+      end
+
+      mod.tables.map! do |table|
+        Awsm::AST::Table.new(table.table_type, table.init.try { |init| shift_global_refs(init, threshold) })
       end
 
       mod.elements.map! do |elem|

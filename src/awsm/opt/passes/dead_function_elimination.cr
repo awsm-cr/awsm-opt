@@ -65,6 +65,10 @@ module Awsm::Opt
         collect_func_refs(global.init, mark)
       end
 
+      mod.tables.each do |table|
+        table.init.try { |init| collect_func_refs(init, mark) }
+      end
+
       mod.data.each do |seg|
         if offset = seg.offset
           collect_func_refs(offset, mark)
@@ -86,7 +90,6 @@ module Awsm::Opt
       end
 
       new_functions = [] of Awsm::AST::Function
-      new_function_types = [] of UInt32
       next_idx = import_count
 
       mod.functions.each_with_index do |func, i|
@@ -94,7 +97,6 @@ module Awsm::Opt
         if reachable.includes?(old_idx)
           remap[old_idx] = next_idx
           new_functions << func
-          new_function_types << mod.function_types[i]
           next_idx += 1_u32
         end
       end
@@ -103,7 +105,6 @@ module Awsm::Opt
       return PassResult.unchanged(name) if removed == 0
 
       # 4. Rewrite function tables and remap every reference in the module.
-      mod.function_types.replace(new_function_types)
       mod.functions.replace(new_functions.map { |f| rewrite_function(f, remap) })
 
       mod.exports.map! do |exp|
@@ -126,6 +127,10 @@ module Awsm::Opt
 
       mod.globals.map! do |global|
         Awsm::AST::Global.new(global.global_type, rewrite_expression(global.init, remap))
+      end
+
+      mod.tables.map! do |table|
+        Awsm::AST::Table.new(table.table_type, table.init.try { |init| rewrite_expression(init, remap) })
       end
 
       mod.data.map! do |seg|
