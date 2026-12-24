@@ -101,7 +101,10 @@ describe Awsm::Opt::DeadCodeEliminationPass do
       WAT
 
     linker = Awsm::Runtime::Linker.new
-    linker.define_func_i32_i32("env", "ext") { |x| x + 1 }
+    i32 = [Awsm::Types::ValueType::I32]
+    linker.define_host_function("env", "ext", Awsm::Types::FuncType.new(i32, i32)) do |_, args|
+      [Awsm::Value.i32(args[0].as_i32 + 1)]
+    end
     limits = Awsm::Runtime::ExecutionLimits.new(max_instructions: 100_000_u64)
 
     orig_mod = parse_wat(wat)

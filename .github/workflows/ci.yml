@@ -77,3 +77,48 @@ jobs:
 
       - name: Run
         run: python3 conformance/gate.py ./optimize
+
+  engine:
+    name: Testsuite in awsm (${{ matrix.level }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        level: [O0, O1, O2, Os, Oz]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          path: awsm-opt
+
+      - name: Checkout awsm
+        uses: actions/checkout@v4
+        with:
+          repository: awsm-cr/awsm
+          path: awsm
+
+      - name: Install Crystal
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+
+      - name: Install dependencies
+        working-directory: awsm
+        run: |
+          shards install
+          mkdir ../tools
+          curl -sSfL https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz | tar xz -C ../tools --strip-components 1
+          echo "$GITHUB_WORKSPACE/tools" >> "$GITHUB_PATH"
+
+      - name: Build
+        working-directory: awsm
+        run: |
+          export CRYSTAL_PATH="lib:src:../awsm-opt/src:$(crystal env CRYSTAL_PATH)"
+          crystal build --release ../awsm-opt/conformance/optimized_runner.cr conformance/wast_runner.cr -o runner
+
+      - name: Run
+        working-directory: awsm
+        env:
+          AWSM_OPT_LEVEL: ${{ matrix.level }}
+        run: python3 conformance/run.py runner

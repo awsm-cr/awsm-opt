@@ -90,15 +90,15 @@ describe Awsm::Opt::GasMeteringPass do
 
     store = Awsm::Runtime::Store.new
     linker = Awsm::Runtime::Linker.new
-    gas_global = Awsm::Runtime::Store::GlobalInstance.new(
+    gas_global = Awsm::Runtime::Global.new(
       Awsm::Types::GlobalType.new(Awsm::Types::ValueType::I64, mutable: true),
       Awsm::Runtime::Value.i64(1_000_i64)
     )
-    linker.define_global("env", "gas", gas_global)
+    linker.define("env", "gas", gas_global)
 
     inst = Awsm::Runtime::ModuleInstance.new(store, decoded, linker)
     inst.call("inc", [] of Awsm::Runtime::Value)[0].as_i32.should eq(42)
-    gas_global.get.as_i64.should be < 1_000_i64
+    gas_global.value.as_i64.should be < 1_000_i64
   end
 
   it "runs only once inside a multi-iteration PassPipeline" do
