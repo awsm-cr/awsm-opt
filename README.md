@@ -1,5 +1,8 @@
 # awsm-opt
 
+> [!WARNING]
+> **Experimental.** Its output is written by an encoder that **corrupts some modules** (function tables, multi-memory, GC).
+
 [![CI](https://github.com/awsm-cr/awsm-opt/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-opt/actions/workflows/ci.yml)
 
 Pure-Crystal WebAssembly-to-WebAssembly binary optimizer and transformer (a lightweight `wasm-opt` in Crystal), built on [`awsm-ast`](https://github.com/awsm-cr/awsm-ast), [`awsm-wasm`](https://github.com/awsm-cr/awsm-wasm), and [`awsm-validator`](https://github.com/awsm-cr/awsm-validator).
