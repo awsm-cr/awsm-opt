@@ -1,0 +1,23 @@
+name: awsm-opt
+version: 0.1.0
+
+authors:
+  - Stephen Belanger <admin@stephenbelanger.com>
+
+crystal: '>= 1.18.2'
+
+dependencies:
+  awsm-ast:
+    github: awsm-cr/awsm-ast
+  awsm-wasm:
+    github: awsm-cr/awsm-wasm
+  awsm-validator:
+    github: awsm-cr/awsm-validator
+
+development_dependencies:
+  awsm-wast:
+    github: awsm-cr/awsm-wast
+  awsm-runtime:
+    github: awsm-cr/awsm-runtime
+
+license: MIT
