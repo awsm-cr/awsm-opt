@@ -2,7 +2,7 @@
 #
 # Provides a composable pass pipeline (`PassPipeline`), preset optimization
 # levels (`OptLevel`), and built-in optimization and instrumentation passes
-# (`ConstantFoldingPass`, `PeepholePass`, `DeadFunctionEliminationPass`,
+# (`ConstantFoldingPass`, `PeepholePass`, `DeadCodeEliminationPass`,
 # `StripCustomSectionsPass`, `GasMeteringPass`).
 #
 # ```
@@ -14,7 +14,7 @@ module Awsm::Opt
   #
   # - `O0`: No-op (runs no passes).
   # - `O1`: Fast local optimizations (`ConstantFoldingPass`, `PeepholePass`).
-  # - `O2`: Full optimizations (`O1` + `DeadFunctionEliminationPass`).
+  # - `O2`: Full optimizations (`O1` + `DeadCodeEliminationPass`).
   # - `Os`: Size optimization (`O2` + strips debug/name custom sections).
   # - `Oz`: Aggressive size optimization (`O2` + strips all custom sections).
   #
@@ -27,7 +27,7 @@ module Awsm::Opt
     O0
     # Basic local optimizations (constant folding + peephole).
     O1
-    # Full optimizations (constant folding + peephole + dead function elimination).
+    # Full optimizations (constant folding + peephole + dead code elimination).
     O2
     # Size optimization (`O2` + strip debug/name custom sections).
     Os

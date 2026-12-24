@@ -1,5 +1,5 @@
 module Awsm::Opt
-  # Result returned by running a single `Pass` against an `Awsm::AST::Module`.
+  # Result returned by running a single `Pass` against an `AST::Module`.
   #
   # Tracks the pass name, whether the module was modified, and the number of
   # discrete transformations applied (such as folded instructions, eliminated
@@ -92,7 +92,7 @@ module Awsm::Opt
   #     "my-custom-pass"
   #   end
   #
-  #   def run(mod : Awsm::AST::Module) : Awsm::Opt::PassResult
+  #   def run(mod : AST::Module) : Awsm::Opt::PassResult
   #     Awsm::Opt::PassResult.unchanged(name)
   #   end
   # end
@@ -104,7 +104,7 @@ module Awsm::Opt
     # Runs this pass in-place on *mod* and returns a `PassResult`.
     #
     # - *mod* : The WebAssembly module AST to transform.
-    abstract def run(mod : Awsm::AST::Module) : PassResult
+    abstract def run(mod : AST::Module) : PassResult
 
     # Returns `true` if this pass is safe to run across multiple fixed-point
     # iterations in a `PassPipeline`.

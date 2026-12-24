@@ -30,21 +30,22 @@ module Awsm::Opt
     # - *mod* : The WebAssembly module AST to transform in-place.
     #
     # Returns a `PassResult` reporting the number of simplifications applied.
-    def run(mod : Awsm::AST::Module) : PassResult
+    def run(mod : AST::Module) : PassResult
       changes = 0
       mod.functions.each_with_index do |func, idx|
         new_body, delta = optimize_expression(func.body)
         if delta > 0
-          mod.functions[idx] = Awsm::AST::Function.new(func.type_idx, func.locals, new_body)
+          mod.functions[idx] = AST::Function.new(func.type_idx, func.locals, new_body)
           changes += delta
         end
       end
 
+      Metadata.code_changed(mod, labels: true) if changes > 0
       PassResult.new(name, changes > 0, changes)
     end
 
-    private def optimize_expression(expr : Awsm::AST::Expression) : {Awsm::AST::Expression, Int32}
-      result = Array(Awsm::AST::Instruction).new(expr.size)
+    private def optimize_expression(expr : AST::Expression) : {AST::Expression, Int32}
+      result = Array(AST::Instruction).new(expr.size)
       changes = 0
       i = 0
 
@@ -53,23 +54,23 @@ module Awsm::Opt
         i += 1
 
         # 1. Remove explicit `nop` instructions (only SimpleInstruction, not extended FC/GC/SIMD nodes).
-        if inst.is_a?(Awsm::AST::SimpleInstruction) && inst.opcode.nop?
+        if inst.is_a?(AST::SimpleInstruction) && inst.opcode.nop?
           changes += 1
           next
         end
 
         # 2. Recursively optimize structured control blocks.
         case inst
-        when Awsm::AST::BlockInstruction
+        when AST::BlockInstruction
           new_body, delta = optimize_expression(inst.body)
           if delta > 0
-            result << Awsm::AST::BlockInstruction.new(inst.opcode, inst.block_type, new_body)
+            result << AST::BlockInstruction.new(inst.opcode, inst.block_type, new_body)
             changes += delta
           else
             result << inst
           end
           next
-        when Awsm::AST::IfInstruction
+        when AST::IfInstruction
           # Strip redundant `i32.eqz; i32.eqz` directly feeding `if`.
           if strip_double_eqz?(result)
             changes += 1
@@ -78,22 +79,22 @@ module Awsm::Opt
           new_else, else_delta = optimize_expression(inst.else_body)
           delta = then_delta + else_delta
           if delta > 0
-            result << Awsm::AST::IfInstruction.new(inst.block_type, new_then, new_else)
+            result << AST::IfInstruction.new(inst.block_type, new_then, new_else)
             changes += delta
           else
             result << inst
           end
           next
-        when Awsm::AST::TryTableInstruction
+        when AST::TryTableInstruction
           new_body, delta = optimize_expression(inst.body)
           if delta > 0
-            result << Awsm::AST::TryTableInstruction.new(inst.block_type, inst.catches, new_body)
+            result << AST::TryTableInstruction.new(inst.block_type, inst.catches, new_body)
             changes += delta
           else
             result << inst
           end
           next
-        when Awsm::AST::BrInstruction
+        when AST::BrInstruction
           if inst.opcode.br_if? && strip_double_eqz?(result)
             changes += 1
           end
@@ -103,10 +104,11 @@ module Awsm::Opt
             break
           end
           next
-        when Awsm::AST::BrTableInstruction,
-             Awsm::AST::ReturnCallInstruction,
-             Awsm::AST::ReturnCallIndirectInstruction,
-             Awsm::AST::ReturnCallRefInstruction
+        when AST::BrTableInstruction,
+             AST::ReturnCallInstruction,
+             AST::ReturnCallIndirectInstruction,
+             AST::ReturnCallRefInstruction,
+             AST::ThrowInstruction
           result << inst
           if i < expr.size
             changes += expr.size - i
@@ -116,21 +118,21 @@ module Awsm::Opt
         end
 
         # 3. `local.set $x; local.get $x` -> `local.tee $x`
-        if inst.is_a?(Awsm::AST::VarInstruction) && inst.opcode.local_get?
-          if (prev = result.last?) && prev.is_a?(Awsm::AST::VarInstruction) &&
+        if inst.is_a?(AST::VarInstruction) && inst.opcode.local_get?
+          if (prev = result.last?) && prev.is_a?(AST::VarInstruction) &&
              prev.opcode.local_set? && prev.index == inst.index
-            result[-1] = Awsm::AST::VarInstruction.new(Awsm::AST::Opcode::LocalTee, inst.index)
+            result[-1] = AST::VarInstruction.new(AST::Opcode::LocalTee, inst.index)
             changes += 1
             next
           end
         end
 
         # 4. SimpleInstruction patterns
-        if inst.is_a?(Awsm::AST::SimpleInstruction)
+        if inst.is_a?(AST::SimpleInstruction)
           op = inst.opcode
 
           # 4a. Dead-tail trimming after `unreachable` or `return`.
-          if op.unreachable? || op.return?
+          if op.unreachable? || op.return? || op.throw_ref?
             result << inst
             if i < expr.size
               changes += expr.size - i
@@ -165,28 +167,28 @@ module Awsm::Opt
       {result, changes}
     end
 
-    private def pure_value_producer?(inst : Awsm::AST::Instruction) : Bool
+    private def pure_value_producer?(inst : AST::Instruction) : Bool
       case inst
-      when Awsm::AST::I32ConstInstruction,
-           Awsm::AST::I64ConstInstruction,
-           Awsm::AST::F32ConstInstruction,
-           Awsm::AST::F64ConstInstruction,
-           Awsm::AST::RefNullInstruction,
-           Awsm::AST::RefFuncInstruction
+      when AST::I32ConstInstruction,
+           AST::I64ConstInstruction,
+           AST::F32ConstInstruction,
+           AST::F64ConstInstruction,
+           AST::RefNullInstruction,
+           AST::RefFuncInstruction
         true
-      when Awsm::AST::VarInstruction
+      when AST::VarInstruction
         inst.opcode.local_get? || inst.opcode.global_get?
       else
         false
       end
     end
 
-    private def strip_double_eqz?(result : Array(Awsm::AST::Instruction)) : Bool
+    private def strip_double_eqz?(result : Array(AST::Instruction)) : Bool
       return false if result.size < 2
       a = result[-2]
       b = result[-1]
-      if a.is_a?(Awsm::AST::SimpleInstruction) && a.opcode.i32_eqz? &&
-         b.is_a?(Awsm::AST::SimpleInstruction) && b.opcode.i32_eqz?
+      if a.is_a?(AST::SimpleInstruction) && a.opcode.i32_eqz? &&
+         b.is_a?(AST::SimpleInstruction) && b.opcode.i32_eqz?
         result.pop
         result.pop
         true
@@ -195,12 +197,12 @@ module Awsm::Opt
       end
     end
 
-    private def eliminate_algebraic_identity?(result : Array(Awsm::AST::Instruction), op : Awsm::AST::Opcode) : Bool
+    private def eliminate_algebraic_identity?(result : Array(AST::Instruction), op : AST::Opcode) : Bool
       prev = result.last?
       return false unless prev
 
       case prev
-      when Awsm::AST::I32ConstInstruction
+      when AST::I32ConstInstruction
         v = prev.value
         if v == 0_i32 && (op.i32_add? || op.i32_sub? || op.i32_or? || op.i32_xor? ||
            op.i32_shl? || op.i32_shr_s? || op.i32_shr_u? || op.i32_rotl? || op.i32_rotr?)
@@ -213,7 +215,7 @@ module Awsm::Opt
           result.pop
           return true
         end
-      when Awsm::AST::I64ConstInstruction
+      when AST::I64ConstInstruction
         v = prev.value
         if v == 0_i64 && (op.i64_add? || op.i64_sub? || op.i64_or? || op.i64_xor? ||
            op.i64_shl? || op.i64_shr_s? || op.i64_shr_u? || op.i64_rotl? || op.i64_rotr?)
@@ -231,9 +233,9 @@ module Awsm::Opt
       false
     end
 
-    private def eliminate_redundant_unary?(result : Array(Awsm::AST::Instruction), op : Awsm::AST::Opcode) : Bool
+    private def eliminate_redundant_unary?(result : Array(AST::Instruction), op : AST::Opcode) : Bool
       prev = result.last?
-      return false unless prev.is_a?(Awsm::AST::SimpleInstruction)
+      return false unless prev.is_a?(AST::SimpleInstruction)
       prev_op = prev.opcode
 
       # Double float negation: f32.neg; f32.neg -> nothing
@@ -245,7 +247,7 @@ module Awsm::Opt
       # Triple i32.eqz: i32.eqz; i32.eqz; i32.eqz -> i32.eqz
       if op.i32_eqz? && result.size >= 2
         prev2 = result[-2]
-        if prev_op.i32_eqz? && prev2.is_a?(Awsm::AST::SimpleInstruction) && prev2.opcode.i32_eqz?
+        if prev_op.i32_eqz? && prev2.is_a?(AST::SimpleInstruction) && prev2.opcode.i32_eqz?
           result.pop
           return true
         end

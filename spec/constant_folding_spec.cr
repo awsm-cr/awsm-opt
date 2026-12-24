@@ -153,3 +153,17 @@ describe Awsm::Opt::ConstantFoldingPass do
     if_inst.else_body.size.should eq(1)
   end
 end
+
+describe "Awsm::Opt::ConstantFoldingPass, on edge cases" do
+  it "demotes an f64 out of range to infinity" do
+    mod = parse_wat(%((module (func (export "f") (result f32) (f32.demote_f64 (f64.const 1e300))))))
+    Awsm::Opt::ConstantFoldingPass.new.run(mod).changes.should eq(1)
+    mod.functions[0].body[0].as(Awsm::AST::F32ConstInstruction).value.should eq(Float32::INFINITY)
+  end
+
+  it "folds inside try_table" do
+    mod = parse_wat(%((module (func (result i32) (try_table (result i32) (i32.add (i32.const 1) (i32.const 2)))))))
+    Awsm::Opt::ConstantFoldingPass.new.run(mod).changes.should eq(1)
+    mod.functions[0].body[0].as(Awsm::AST::TryTableInstruction).body.size.should eq(1)
+  end
+end

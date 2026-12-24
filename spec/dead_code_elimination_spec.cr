@@ -1,6 +1,6 @@
 require "./spec_helper"
 
-describe Awsm::Opt::DeadFunctionEliminationPass do
+describe Awsm::Opt::DeadCodeEliminationPass do
   it "removes unreachable defined functions and remaps calls, exports, start, and elem segments" do
     wat = <<-WAT
       (module
@@ -70,7 +70,7 @@ describe Awsm::Opt::DeadFunctionEliminationPass do
     expected_indirect[0].as_i32.should eq(15)
 
     opt_mod = parse_wat(wat)
-    res = Awsm::Opt::DeadFunctionEliminationPass.new.run(opt_mod)
+    res = Awsm::Opt::DeadCodeEliminationPass.new.run(opt_mod)
     res.changed?.should be_true
     res.changes.should eq(3)
     opt_mod.functions.size.should eq(5)
@@ -109,7 +109,7 @@ describe Awsm::Opt::DeadFunctionEliminationPass do
     expected[0].as_i32.should eq(42)
 
     opt_mod = parse_wat(wat)
-    res = Awsm::Opt::DeadFunctionEliminationPass.new.run(opt_mod)
+    res = Awsm::Opt::DeadCodeEliminationPass.new.run(opt_mod)
     res.changed?.should be_true
     res.changes.should eq(2)
     opt_mod.import_func_count.should eq(1_u32)
@@ -134,7 +134,7 @@ describe Awsm::Opt::DeadFunctionEliminationPass do
       WAT
 
     mod = parse_wat(wat)
-    res = Awsm::Opt::DeadFunctionEliminationPass.new.run(mod)
+    res = Awsm::Opt::DeadCodeEliminationPass.new.run(mod)
     res.changed?.should be_true
     res.changes.should eq(1)
     mod.functions.size.should eq(2)

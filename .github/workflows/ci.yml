@@ -11,27 +11,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Test
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Install Crystal
-        uses: crystal-lang/install-crystal@v1
-        with:
-          crystal: latest
-
-      - name: Install dependencies
-        run: shards install
-
-      - name: Run tests
-        run: crystal spec
-
   format:
-    name: Format Check
+    name: Format check
     runs-on: ubuntu-latest
 
     steps:
@@ -46,8 +27,8 @@ jobs:
       - name: Check formatting
         run: crystal tool format --check
 
-  multi-threading:
-    name: Multi-threading Test
+  test:
+    name: Specs
     runs-on: ubuntu-latest
 
     steps:
@@ -62,5 +43,37 @@ jobs:
       - name: Install dependencies
         run: shards install
 
-      - name: Run tests with multi-threading
+      - name: Run specs
+        run: crystal spec
+
+      - name: Run specs with multi-threading
         run: crystal spec -Dmt
+
+  conformance:
+    name: Testsuite
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Crystal
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+
+      - name: Install dependencies
+        run: shards install
+
+      - name: Install wasm-tools and wasmtime
+        run: |
+          mkdir tools
+          curl -sSfL https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz | tar xz -C tools --strip-components 1
+          curl -sSfL https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.1/wasmtime-v52.0.1-x86_64-linux.tar.xz | tar xJ -C tools --strip-components 1
+          echo "$PWD/tools" >> "$GITHUB_PATH"
+
+      - name: Build
+        run: crystal build --release conformance/optimize.cr -o optimize
+
+      - name: Run
+        run: python3 conformance/gate.py ./optimize

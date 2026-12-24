@@ -1,7 +1,7 @@
 module Awsm::Opt
   # Configurable optimization and transformation pipeline.
   #
-  # Executes an ordered sequence of `Pass` instances against an `Awsm::AST::Module`,
+  # Executes an ordered sequence of `Pass` instances against an `AST::Module`,
   # optionally iterating to a fixed point (up to `max_iterations`) and validating
   # the module before and/or after transformation via `Awsm::Validation::Validator`.
   #
@@ -64,16 +64,16 @@ module Awsm::Opt
       when OptLevel::O2
         passes << ConstantFoldingPass.new
         passes << PeepholePass.new
-        passes << DeadFunctionEliminationPass.new
+        passes << DeadCodeEliminationPass.new
       when OptLevel::Os
         passes << ConstantFoldingPass.new
         passes << PeepholePass.new
-        passes << DeadFunctionEliminationPass.new
+        passes << DeadCodeEliminationPass.new
         passes << StripCustomSectionsPass.new(debug_only: true)
       when OptLevel::Oz
         passes << ConstantFoldingPass.new
         passes << PeepholePass.new
-        passes << DeadFunctionEliminationPass.new
+        passes << DeadCodeEliminationPass.new
         passes << StripCustomSectionsPass.new(debug_only: false)
       end
 
@@ -109,7 +109,10 @@ module Awsm::Opt
     #
     # Returns a `Stats` summary of all pass executions.
     # Raises `Awsm::Error::ValidationError` if validation is enabled and fails.
-    def run(mod : Awsm::AST::Module) : Stats
+    #
+    # Raises `Error` if *mod* is a relocatable object file.
+    def run(mod : AST::Module) : Stats
+      Metadata.check!(mod)
       Awsm::Validation::Validator.validate(mod) if @validate_before
 
       results = [] of PassResult
@@ -155,7 +158,7 @@ module Awsm::Opt
   # stats = Awsm::Opt.optimize(mod, Awsm::Opt::OptLevel::O2)
   # ```
   def self.optimize(
-    mod : Awsm::AST::Module,
+    mod : AST::Module,
     level : OptLevel = OptLevel::O2,
     validate : Bool = true,
   ) : Stats
@@ -179,7 +182,8 @@ module Awsm::Opt
     validate : Bool = true,
   ) : Bytes
     mod = Awsm::Binary::Parser.parse(bytes)
-    optimize(mod, level, validate: validate)
-    Awsm::Binary::Encoder.encode(mod)
+    stats = optimize(mod, level, validate: validate)
+    # Encoding again could still move code, and with it debug information.
+    stats.changed? ? Awsm::Binary::Encoder.encode(mod) : bytes
   end
 end

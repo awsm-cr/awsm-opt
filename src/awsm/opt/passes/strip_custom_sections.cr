@@ -35,7 +35,7 @@ module Awsm::Opt
     # - *mod* : The WebAssembly module AST to modify in-place.
     #
     # Returns a `PassResult` reporting the number of stripped sections.
-    def run(mod : Awsm::AST::Module) : PassResult
+    def run(mod : AST::Module) : PassResult
       before = mod.custom_sections.size
       return PassResult.unchanged(name) if before == 0
 
