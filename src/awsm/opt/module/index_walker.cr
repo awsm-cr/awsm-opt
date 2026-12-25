@@ -37,7 +37,7 @@ module Awsm::Opt
       AST::BrInstruction, AST::BrTableInstruction,
       AST::I32ConstInstruction, AST::I64ConstInstruction, AST::F32ConstInstruction, AST::F64ConstInstruction,
       AST::SimdInstruction, AST::SimdConstInstruction, AST::SimdShuffleInstruction, AST::SimdLaneInstruction,
-      AST::AtomicFenceInstruction,
+      AST::AtomicFenceInstruction, AST::AtomicPauseInstruction,
     ]
 
     # Instruction classes handled one by one in `#instruction`.
@@ -50,7 +50,7 @@ module Awsm::Opt
       AST::TableGrowInstruction, AST::TableSizeInstruction, AST::TableFillInstruction,
       AST::MemoryInstruction, AST::MemorySizeGrowInstruction, AST::MemoryInitInstruction, AST::DataDropInstruction,
       AST::MemoryCopyInstruction, AST::MemoryFillInstruction, AST::SimdMemInstruction, AST::SimdMemLaneInstruction,
-      AST::AtomicMemInstruction,
+      AST::AtomicMemInstruction, AST::AtomicObjectInstruction,
       AST::GcTypeInstruction, AST::GcStructFieldInstruction, AST::GcArrayNewFixedInstruction, AST::GcArraySegInstruction,
       AST::GcArrayCopyInstruction, AST::GcRefCastInstruction, AST::GcBrOnCastInstruction,
     ]
@@ -126,6 +126,13 @@ module Awsm::Opt
         AST::SimdMemLaneInstruction.new(inst.simd_opcode, memarg(inst.memarg), inst.lane)
       when AST::AtomicMemInstruction
         AST::AtomicMemInstruction.new(inst.atomic_opcode, memarg(inst.memarg))
+      when AST::AtomicObjectInstruction
+        index = case inst.object_opcode.place
+                in .global?          then global(inst.index)
+                in .table?           then table(inst.index)
+                in .struct?, .array? then type(inst.index)
+                end
+        AST::AtomicObjectInstruction.new(inst.object_opcode, inst.ordering, index, inst.field_idx)
       when AST::GcTypeInstruction
         AST::GcTypeInstruction.new(inst.gc_opcode, type(inst.type_idx))
       when AST::GcStructFieldInstruction
@@ -180,7 +187,7 @@ module Awsm::Opt
                   in Types::ArrayType
                     Types::ArrayType.new(field_type(inner.element))
                   end
-      Types::SubType.new(composite, type.final?, type.super_types.map { |parent| type(parent) })
+      Types::SubType.new(composite, type.final?, type.super_types.map { |parent| type(parent) }, type.shared?)
     end
 
     def import(import : AST::Import) : AST::Import
@@ -224,12 +231,12 @@ module Awsm::Opt
     def element(element : AST::Element) : AST::Element
       AST::Element.new(
         element.mode, element.table_idx.try { |table| table(table) }, expression(element.offset),
-        value_type(element.elem_type), element.init.map { |init| expression(init) },
+        value_type(element.elem_type), element.init.map { |init| expression(init) }, element.shared?,
       )
     end
 
     def data(data : AST::Data) : AST::Data
-      AST::Data.new(data.mode, data.mem_idx.try { |memory| memory(memory) }, expression(data.offset), data.init)
+      AST::Data.new(data.mode, data.mem_idx.try { |memory| memory(memory) }, expression(data.offset), data.init, data.shared?)
     end
 
     private def field_type(field : Types::FieldType) : Types::FieldType
@@ -239,11 +246,11 @@ module Awsm::Opt
     end
 
     private def table_type(type : Types::TableType) : Types::TableType
-      Types::TableType.new(type.limits, value_type(type.elem_type))
+      Types::TableType.new(type.limits, value_type(type.elem_type), type.shared?)
     end
 
     private def global_type(type : Types::GlobalType) : Types::GlobalType
-      Types::GlobalType.new(value_type(type.value_type), type.mutable)
+      Types::GlobalType.new(value_type(type.value_type), type.mutable, type.shared?)
     end
 
     private def memarg(memarg : AST::MemArg) : AST::MemArg

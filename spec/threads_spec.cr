@@ -10,15 +10,16 @@ private def atomics(mod : Awsm::AST::Module) : Array(String)
 end
 
 # Every atomic instruction with operands that invite optimization, and a result
-# that nobody uses.
-private EVERYTHING = Awsm::AST::AtomicOpcode.values.join('\n') do |opcode|
+# that nobody uses. `pause` is not part of the threads proposal.
+private OPCODES    = Awsm::AST::AtomicOpcode.values.reject(&.pause?)
+private EVERYTHING = OPCODES.join('\n') do |opcode|
   value = "(#{opcode.value_type}.const 0)"
   code = case opcode.operation
-         in .fence?   then ""
-         in .load?    then "(i32.const 0)"
-         in .store?   then "(i32.const 0) #{value}"
-         in .wait?    then "(i32.const 0) #{value} (i64.const 0)"
-         in .cmpxchg? then "(i32.const 0) #{value} #{value}"
+         in .fence?, .pause? then ""
+         in .load?           then "(i32.const 0)"
+         in .store?          then "(i32.const 0) #{value}"
+         in .wait?           then "(i32.const 0) #{value} (i64.const 0)"
+         in .cmpxchg?        then "(i32.const 0) #{value} #{value}"
          in .notify?, .add?, .sub?, .and?, .or?, .xor?, .xchg?
            "(i32.const 0) #{value}"
          end
@@ -29,7 +30,7 @@ describe "Threads" do
   it "keeps every atomic instruction, in order, at every level" do
     source = %[(module (memory 1 1 shared) (func (export "f") #{EVERYTHING}))]
     expected = atomics(parse_wat(source))
-    expected.size.should eq Awsm::AST::AtomicOpcode.values.size
+    expected.size.should eq OPCODES.size
     Awsm::Opt::OptLevel.each do |level|
       atomics(assert_equivalent(source, "f", level: level)).should eq expected
     end

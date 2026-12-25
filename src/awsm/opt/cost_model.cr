@@ -51,7 +51,7 @@ module Awsm::Opt
         @call_cost
       when AST::MemoryInstruction, AST::SimdMemInstruction, AST::SimdMemLaneInstruction, AST::MemorySizeGrowInstruction,
            AST::MemoryInitInstruction, AST::MemoryCopyInstruction, AST::MemoryFillInstruction, AST::DataDropInstruction,
-           AST::AtomicMemInstruction, AST::AtomicFenceInstruction,
+           AST::AtomicMemInstruction, AST::AtomicFenceInstruction, AST::AtomicObjectInstruction,
            AST::TableInstruction, AST::TableInitInstruction, AST::TableCopyInstruction, AST::TableFillInstruction,
            AST::TableGrowInstruction, AST::TableSizeInstruction, AST::ElemDropInstruction
         @memory_cost

@@ -27,17 +27,22 @@ module Awsm::Opt
     # Whether to validate the module via `Awsm::Validation::Validator` after running passes.
     property? validate_after : Bool
 
+    # Whether validation lets modules use the shared-everything-threads proposal.
+    property? shared_everything : Bool
+
     # Creates a new `PassPipeline`.
     #
     # - *passes* : Initial list of passes to run.
     # - *max_iterations* : Maximum fixed-point iterations (default `8`).
     # - *validate_before* : Validate module before optimization (default `true`).
     # - *validate_after* : Validate module after optimization (default `true`).
+    # - *shared_everything* : Accept the shared-everything-threads proposal (default `false`).
     def initialize(
       @passes : Array(Pass) = [] of Pass,
       @max_iterations : Int32 = 8,
       @validate_before : Bool = true,
       @validate_after : Bool = true,
+      @shared_everything : Bool = false,
     )
     end
 
@@ -47,6 +52,7 @@ module Awsm::Opt
     # - *max_iterations* : Maximum fixed-point iterations (default `8`).
     # - *validate_before* : Validate module before optimization (default `true`).
     # - *validate_after* : Validate module after optimization (default `true`).
+    # - *shared_everything* : Accept the shared-everything-threads proposal (default `false`).
     #
     # ```
     # pipeline = Awsm::Opt::PassPipeline.for_level(Awsm::Opt::OptLevel::Os)
@@ -57,6 +63,7 @@ module Awsm::Opt
       max_iterations : Int32 = 8,
       validate_before : Bool = true,
       validate_after : Bool = true,
+      shared_everything : Bool = false,
     ) : PassPipeline
       passes = [] of Pass
       case level
@@ -85,7 +92,8 @@ module Awsm::Opt
         passes: passes,
         max_iterations: max_iterations,
         validate_before: validate_before,
-        validate_after: validate_after
+        validate_after: validate_after,
+        shared_everything: shared_everything
       )
     end
 
@@ -117,7 +125,7 @@ module Awsm::Opt
     # Raises `Error` if *mod* is a relocatable object file.
     def run(mod : AST::Module) : Stats
       Metadata.check!(mod)
-      Awsm::Validation::Validator.validate(mod) if @validate_before
+      Awsm::Validation::Validator.validate(mod, shared_everything: @shared_everything) if @validate_before
 
       results = [] of PassResult
       total_changes = 0
@@ -144,7 +152,7 @@ module Awsm::Opt
         end
       end
 
-      Awsm::Validation::Validator.validate(mod) if @validate_after
+      Awsm::Validation::Validator.validate(mod, shared_everything: @shared_everything) if @validate_after
 
       Stats.new(iterations, total_changes, results)
     end
@@ -156,6 +164,7 @@ module Awsm::Opt
   # - *level* : Optimization preset (default `OptLevel::O2`).
   # - *validate* : Whether to validate the module before and after optimization (default `true`).
   #   Only turn this off for modules that were validated already.
+  # - *shared_everything* : Whether to accept the shared-everything-threads proposal (default `false`).
   #
   # Returns a `Stats` summary of the optimization run.
   #
@@ -166,8 +175,9 @@ module Awsm::Opt
     mod : AST::Module,
     level : OptLevel = OptLevel::O2,
     validate : Bool = true,
+    shared_everything : Bool = false,
   ) : Stats
-    PassPipeline.for_level(level, validate_before: validate, validate_after: validate).run(mod)
+    PassPipeline.for_level(level, validate_before: validate, validate_after: validate, shared_everything: shared_everything).run(mod)
   end
 
   # Decodes a `.wasm` binary, optimizes it at *level*, and re-encodes it to bytes.
@@ -176,6 +186,7 @@ module Awsm::Opt
   # - *level* : Optimization preset (default `OptLevel::O2`).
   # - *validate* : Whether to validate the module before and after optimization (default `true`).
   #   Only turn this off for modules that were validated already.
+  # - *shared_everything* : Whether to accept the shared-everything-threads proposal (default `false`).
   #
   # Returns the optimized `.wasm` binary as `Bytes`.
   #
@@ -186,9 +197,10 @@ module Awsm::Opt
     bytes : Bytes,
     level : OptLevel = OptLevel::O2,
     validate : Bool = true,
+    shared_everything : Bool = false,
   ) : Bytes
     mod = Awsm::Binary::Parser.parse(bytes)
-    stats = optimize(mod, level, validate: validate)
+    stats = optimize(mod, level, validate: validate, shared_everything: shared_everything)
     # Encoding again could still move code, and with it debug information.
     stats.changed? ? Awsm::Binary::Encoder.encode(mod) : bytes
   end

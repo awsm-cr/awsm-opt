@@ -92,13 +92,17 @@ module Awsm::Opt
         next if !element.mode.declarative? || live.include?(:element, i.to_u32)
         needed = element.init.select { |init| (inst = init.first?).is_a?(AST::RefFuncInstruction) && missing.delete(inst.func_idx) }
         next if needed.empty?
-        mod.elements[i] = AST::Element.declarative(element.elem_type, needed)
+        mod.elements[i] = AST::Element.declarative(element.elem_type, needed, element.shared?)
         kept << i.to_u32
       end
-      unless missing.empty?
-        init = missing.to_a.sort!.map { |function| [AST::RefFuncInstruction.new(function)] of AST::Instruction }
+      return kept if missing.empty?
+      # No reference type covers both shared and other functions.
+      types = AST::IndexSpaces.new(mod).functions
+      missing.to_a.sort!.group_by { |function| mod.types[types[function]].shared? }.each do |shared, functions|
+        init = functions.map { |function| [AST::RefFuncInstruction.new(function)] of AST::Instruction }
         kept << mod.elements.size.to_u32
-        mod.elements << AST::Element.declarative(Types::ValueType::FuncRef, init)
+        type = shared ? Types::ValueType.ref(Types::AbstractHeapType::Func, sharedness: :shared) : Types::ValueType::FuncRef
+        mod.elements << AST::Element.declarative(type, init, shared)
       end
       kept
     end

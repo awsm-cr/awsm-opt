@@ -15,6 +15,11 @@ module Awsm::Opt
   # Awsm::Opt::GasMeteringPass.imported("env", "gas").run(mod)
   # ```
   #
+  # Shared functions, of the shared-everything-threads proposal, can only use
+  # what is shared. In a module with shared types the counter is a shared
+  # global, which threads subtract from atomically. An imported one has to be
+  # shared as well.
+  #
   # Runs once per pipeline. Running it on a module it has already instrumented
   # charges twice.
   class GasMeteringPass < Pass
@@ -30,21 +35,26 @@ module Awsm::Opt
     # Module and name the counter is imported from, if it is.
     getter import : {String, String}?
 
+    # Whether the module may use the shared-everything-threads proposal.
+    getter? shared_everything : Bool
+
     # Meters with a counter defined by the module, exported as *export_name*
     # unless that is `nil`.
     def initialize(
       @initial_gas : Int64 = 10_000_i64,
       @cost_model : CostModel = CostModel.new,
       @export_name : String? = "__gas",
+      *,
+      @shared_everything : Bool = false,
     )
     end
 
     # Meters with a counter imported from *module_name* as *name*.
-    def self.imported(module_name : String, name : String, cost_model : CostModel = CostModel.new) : GasMeteringPass
-      new({module_name, name}, cost_model)
+    def self.imported(module_name : String, name : String, cost_model : CostModel = CostModel.new, *, shared_everything : Bool = false) : GasMeteringPass
+      new({module_name, name}, cost_model, shared_everything)
     end
 
-    protected def initialize(@import : {String, String}, @cost_model : CostModel)
+    protected def initialize(@import : {String, String}, @cost_model : CostModel, @shared_everything : Bool)
       @initial_gas = 0_i64
       @export_name = nil
     end
@@ -61,15 +71,16 @@ module Awsm::Opt
     # `Awsm::Error::ValidationError` if it is invalid. An index that is out of
     # bounds could otherwise refer to the counter once that exists.
     def run(mod : AST::Module) : PassResult
-      Validation::Validator.validate(mod)
+      Validation::Validator.validate(mod, shared_everything: @shared_everything)
       return PassResult.unchanged(name) if mod.functions.empty?
 
-      gas = add_counter(mod)
+      shared = mod.types.any?(&.shared?)
+      gas = add_counter(mod, shared)
       spaces = AST::IndexSpaces.new(mod)
       checks = 0
       mod.functions.map! do |function|
         params = mod.types.func_type(function.type_idx).params.size
-        meter = FunctionMeter.new(@cost_model, spaces, gas, (params + function.locals.size).to_u32)
+        meter = FunctionMeter.new(@cost_model, spaces, gas, shared, (params + function.locals.size).to_u32)
         body = meter.instrument(function.body, @cost_model.control_cost)
         checks += meter.checks
         AST::Function.new(function.type_idx, function.locals + meter.locals, body)
@@ -79,8 +90,8 @@ module Awsm::Opt
     end
 
     # Adds the counter and returns its index.
-    private def add_counter(mod : AST::Module) : UInt32
-      type = Types::GlobalType.new(Types::ValueType::I64, mutable: true)
+    private def add_counter(mod : AST::Module, shared : Bool) : UInt32
+      type = Types::GlobalType.new(Types::ValueType::I64, mutable: true, shared: shared)
       imports = mod.import_global_count
       if import = @import
         map = Array(UInt32?).new(imports + mod.globals.size) { |index| (index < imports ? index : index + 1).to_u32 }
@@ -108,8 +119,13 @@ module Awsm::Opt
 
       @scratch = {} of Types::ValueType => UInt32
 
+      # The largest amount of data charged for if threads share the counter, so
+      # that many of them at once cannot make it wrap around. No memory, table
+      # or array is larger, so an instruction with a larger amount traps.
+      MAX_BULK = 1_i64 << 48
+
       # *next_local* is the first unused local index.
-      def initialize(@costs : CostModel, @spaces : AST::IndexSpaces, @gas : UInt32, @next_local : UInt32)
+      def initialize(@costs : CostModel, @spaces : AST::IndexSpaces, @gas : UInt32, @shared : Bool, @next_local : UInt32)
       end
 
       # Charges *entry_cost* on top of the first run of instructions.
@@ -198,10 +214,24 @@ module Awsm::Opt
         result << AST::VarInstruction.new(AST::Opcode::LocalTee, local)
         charge(result) do
           result << AST::VarInstruction.new(AST::Opcode::LocalGet, local)
-          result << AST::SimpleInstruction.new(AST::Opcode::I64ExtendI32U) if type.i32?
+          if type.i32?
+            result << AST::SimpleInstruction.new(AST::Opcode::I64ExtendI32U)
+          elsif @shared
+            cap(result, local)
+          end
           result << AST::I64ConstInstruction.new(@costs.bulk_unit)
           result << AST::SimpleInstruction.new(AST::Opcode::I64DivU)
         end
+      end
+
+      # Replaces the amount on top of the stack, which is that in *local*, by
+      # `MAX_BULK` if it is larger.
+      private def cap(result : AST::Expression, local : UInt32) : Nil
+        result << AST::I64ConstInstruction.new(MAX_BULK)
+        result << AST::VarInstruction.new(AST::Opcode::LocalGet, local)
+        result << AST::I64ConstInstruction.new(MAX_BULK)
+        result << AST::SimpleInstruction.new(AST::Opcode::I64LtU)
+        result << AST::SimpleInstruction.new(AST::Opcode::Select)
       end
 
       # Subtracts the non-negative amount pushed by the block from the counter,
@@ -209,10 +239,16 @@ module Awsm::Opt
       # negative one never gets here again unless the host lets it.
       private def charge(result : AST::Expression, &) : Nil
         @checks += 1
-        result << AST::VarInstruction.new(AST::Opcode::GlobalGet, @gas)
-        yield
-        result << AST::SimpleInstruction.new(AST::Opcode::I64Sub)
-        result << AST::VarInstruction.new(AST::Opcode::GlobalSet, @gas)
+        if @shared
+          yield
+          result << AST::AtomicObjectInstruction.new(:global_atomic_rmw_sub, :seq_cst, @gas)
+          result << AST::SimpleInstruction.new(AST::Opcode::Drop)
+        else
+          result << AST::VarInstruction.new(AST::Opcode::GlobalGet, @gas)
+          yield
+          result << AST::SimpleInstruction.new(AST::Opcode::I64Sub)
+          result << AST::VarInstruction.new(AST::Opcode::GlobalSet, @gas)
+        end
         result << AST::VarInstruction.new(AST::Opcode::GlobalGet, @gas)
         result << AST::I64ConstInstruction.new(0_i64)
         result << AST::SimpleInstruction.new(AST::Opcode::I64LtS)
