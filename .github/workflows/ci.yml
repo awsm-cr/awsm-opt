@@ -135,3 +135,44 @@ jobs:
         run: |
           python3 conformance/run.py runner
           python3 conformance/run.py runner --suite threads
+
+  fuzz:
+    name: Fuzzing
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          path: awsm-opt
+
+      - name: Checkout awsm
+        uses: actions/checkout@v4
+        with:
+          repository: awsm-cr/awsm
+          path: awsm
+
+      - name: Install Crystal
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+
+      - name: Install dependencies
+        working-directory: awsm
+        run: |
+          shards install
+          mkdir ../tools
+          curl -sSfL https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz | tar xz -C ../tools --strip-components 1
+          curl -sSfL https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.1/wasmtime-v52.0.1-x86_64-linux.tar.xz | tar xJ -C ../tools --strip-components 1
+          echo "$GITHUB_WORKSPACE/tools" >> "$GITHUB_PATH"
+
+      - name: Build
+        working-directory: awsm
+        run: |
+          export CRYSTAL_PATH="lib:src:../awsm-opt/src:$(crystal env CRYSTAL_PATH)"
+          crystal build --release ../awsm-opt/conformance/fuzz.cr -o fuzz
+
+      # The modules are different in every run, and the same if it is repeated.
+      - name: Run
+        run: python3 awsm-opt/conformance/fuzz.py awsm/fuzz --awsm awsm/conformance --seed $((GITHUB_RUN_NUMBER * 1000)) --count 600

@@ -9,7 +9,7 @@ Pure-Crystal WebAssembly-to-WebAssembly binary optimizer and transformer (a ligh
 - **Composable Pass Pipeline (`Awsm::Opt::PassPipeline`)**:
   - Preset optimization levels (`OptLevel::O0`, `O1`, `O2`, `Os`, `Oz`)
   - Fixed-point iteration with configurable `max_iterations`
-  - Optional pre- and post-pass validation via `Awsm::Validation::Validator`
+  - Validates modules before it changes them unless told not to (`validate_before: false`), since passes may turn an invalid module into a valid one that does something else; validation afterwards is optional
   - Top-level helpers `Awsm::Opt.optimize(mod, level)` and `Awsm::Opt.optimize_bytes(bytes, level)`
 - **Built-in Optimization & Transformation Passes**:
   - **`ConstantFoldingPass`**: Evaluates constant `i32`/`i64`/`f32`/`f64` expressions. Leaves operations that trap or produce a NaN alone
@@ -101,6 +101,14 @@ crystal docs
 ```bash
 crystal build --release conformance/optimize.cr -o optimize
 python3 conformance/gate.py ./optimize
+```
+
+`conformance/fuzz.py` rewrites random modules in seven ways. The results have to be valid for `wasm-tools`, and do the same as the originals in awsm and `wasmtime`. It needs a checkout of [`awsm`](https://github.com/awsm-cr/awsm) with its dependencies:
+
+```bash
+cd ../awsm
+CRYSTAL_PATH="lib:src:../awsm-opt/src:$(crystal env CRYSTAL_PATH)" crystal build --release ../awsm-opt/conformance/fuzz.cr -o fuzz
+python3 ../awsm-opt/conformance/fuzz.py ./fuzz --awsm conformance --seed 1 --count 1000
 ```
 
 ## License
