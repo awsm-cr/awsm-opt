@@ -13,3 +13,7 @@ require "./awsm/opt/pass"
 require "./awsm/opt/cost_model"
 require "./awsm/opt/passes/*"
 require "./awsm/opt/pipeline"
+
+# WebAssembly in pure Crystal, made of the shards at https://github.com/awsm-cr.
+module Awsm
+end
