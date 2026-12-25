@@ -14,6 +14,7 @@ module Awsm::Opt
     @pending = [] of {IndexSpace, UInt32}
     @in_code = false
     @group_of : Array(Range(Int32, Int32))
+    @visited_groups = Set(Int32).new
 
     def initialize(@mod : AST::Module)
       @live = Array.new(IndexSpace.values.size) { Set(UInt32).new }
@@ -63,7 +64,7 @@ module Awsm::Opt
 
     private def visit(space : IndexSpace, index : UInt32) : Nil
       case space
-      in .type?     then @group_of[index]?.try &.each { |i| index(:type, i.to_u32); sub_type(@mod.types[i]) }
+      in .type?     then visit_group(index)
       in .function? then defined(@mod.functions, index, @mod.import_func_count) { |function| in_code { function(function) } }
       in .table?    then defined(@mod.tables, index, @mod.import_table_count) { |table| table(table) }
       in .memory?   then nil
@@ -71,6 +72,17 @@ module Awsm::Opt
       in .global?   then defined(@mod.globals, index, @mod.import_global_count) { |global| global(global) }
       in .element?  then defined(@mod.elements, index, 0_u32) { |element| element(element) }
       in .data?     then defined(@mod.data, index, 0_u32) { |data| data(data) }
+      end
+    end
+
+    # The members of a group are live together, and are visited along with the
+    # first. Otherwise a large group would take quadratic time.
+    private def visit_group(index : UInt32) : Nil
+      return unless group = @group_of[index]?
+      return unless @visited_groups.add?(group.begin)
+      group.each do |i|
+        index(:type, i.to_u32)
+        sub_type(@mod.types[i])
       end
     end
 

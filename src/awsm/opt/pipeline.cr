@@ -18,6 +18,10 @@ module Awsm::Opt
     property max_iterations : Int32
 
     # Whether to validate the module via `Awsm::Validation::Validator` before running passes.
+    #
+    # Passes assume a valid module. Given another, they can raise any exception or
+    # turn it into a valid one that does something else. Only turn this off for
+    # modules that were validated already.
     property? validate_before : Bool
 
     # Whether to validate the module via `Awsm::Validation::Validator` after running passes.
@@ -27,12 +31,12 @@ module Awsm::Opt
     #
     # - *passes* : Initial list of passes to run.
     # - *max_iterations* : Maximum fixed-point iterations (default `8`).
-    # - *validate_before* : Validate module before optimization (default `false`).
+    # - *validate_before* : Validate module before optimization (default `true`).
     # - *validate_after* : Validate module after optimization (default `true`).
     def initialize(
       @passes : Array(Pass) = [] of Pass,
       @max_iterations : Int32 = 8,
-      @validate_before : Bool = false,
+      @validate_before : Bool = true,
       @validate_after : Bool = true,
     )
     end
@@ -41,7 +45,7 @@ module Awsm::Opt
     #
     # - *level* : Optimization level (`O0`, `O1`, `O2`, `Os`, or `Oz`).
     # - *max_iterations* : Maximum fixed-point iterations (default `8`).
-    # - *validate_before* : Validate module before optimization (default `false`).
+    # - *validate_before* : Validate module before optimization (default `true`).
     # - *validate_after* : Validate module after optimization (default `true`).
     #
     # ```
@@ -51,7 +55,7 @@ module Awsm::Opt
     def self.for_level(
       level : OptLevel,
       max_iterations : Int32 = 8,
-      validate_before : Bool = false,
+      validate_before : Bool = true,
       validate_after : Bool = true,
     ) : PassPipeline
       passes = [] of Pass
@@ -150,7 +154,8 @@ module Awsm::Opt
   #
   # - *mod* : The WebAssembly module AST to optimize.
   # - *level* : Optimization preset (default `OptLevel::O2`).
-  # - *validate* : Whether to validate the module after optimization (default `true`).
+  # - *validate* : Whether to validate the module before and after optimization (default `true`).
+  #   Only turn this off for modules that were validated already.
   #
   # Returns a `Stats` summary of the optimization run.
   #
@@ -162,14 +167,15 @@ module Awsm::Opt
     level : OptLevel = OptLevel::O2,
     validate : Bool = true,
   ) : Stats
-    PassPipeline.for_level(level, validate_after: validate).run(mod)
+    PassPipeline.for_level(level, validate_before: validate, validate_after: validate).run(mod)
   end
 
   # Decodes a `.wasm` binary, optimizes it at *level*, and re-encodes it to bytes.
   #
   # - *bytes* : Input WebAssembly binary bytes.
   # - *level* : Optimization preset (default `OptLevel::O2`).
-  # - *validate* : Whether to validate the optimized module before encoding (default `true`).
+  # - *validate* : Whether to validate the module before and after optimization (default `true`).
+  #   Only turn this off for modules that were validated already.
   #
   # Returns the optimized `.wasm` binary as `Bytes`.
   #

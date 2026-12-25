@@ -25,7 +25,7 @@ module Awsm::Opt
     getter bulk_unit : Int64
 
     # Raises `Error` if a price is negative or above `MAX_COST`, *loop_cost* is
-    # zero, or *bulk_unit* is below 2.
+    # zero, *call_cost* and *control_cost* are both zero, or *bulk_unit* is below 2.
     def initialize(
       @default_cost : Int64 = 1_i64,
       @call_cost : Int64 = 5_i64,
@@ -38,6 +38,7 @@ module Awsm::Opt
         raise Error.new("Gas prices must be between 0 and #{MAX_COST}")
       end
       raise Error.new("Loops must cost gas, or an empty one runs forever") if @loop_cost == 0
+      raise Error.new("Calls or blocks must cost gas, or tail calls run forever") if @call_cost == 0 && @control_cost == 0
       raise Error.new("bulk_unit must be at least 2") if @bulk_unit < 2
     end
 

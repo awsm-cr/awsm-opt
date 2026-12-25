@@ -57,8 +57,11 @@ module Awsm::Opt
       false
     end
 
-    # Raises `Error` if the module already exports something as `#export_name`.
+    # Raises `Error` if the module already exports something as `#export_name`, and
+    # `Awsm::Error::ValidationError` if it is invalid. An index that is out of
+    # bounds could otherwise refer to the counter once that exists.
     def run(mod : AST::Module) : PassResult
+      Validation::Validator.validate(mod)
       return PassResult.unchanged(name) if mod.functions.empty?
 
       gas = add_counter(mod)
@@ -116,12 +119,16 @@ module Awsm::Opt
         cost = entry_cost
         loop do
           stop = start
+          bulk = false
           while stop < body.size
             cost += @costs.cost_for(body[stop])
+            bulk ||= !bulk_count_type(body[stop]).nil?
             stop += 1
             break if ends_run?(body[stop - 1])
           end
-          charge(result) { result << AST::I64ConstInstruction.new(cost) } if cost > 0
+          # A counter that is negative already must trap before a large amount is
+          # subtracted, which could make it wrap around.
+          charge(result) { result << AST::I64ConstInstruction.new(cost) } if cost > 0 || bulk
           body[start...stop].each do |inst|
             bulk_count_type(inst).try { |type| charge_bulk(result, type) }
             result << nested(inst)
