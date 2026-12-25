@@ -3,7 +3,7 @@
 # optimized fail. Built together with it:
 #
 #   crystal build --release optimized_runner.cr AWSM_CORE/conformance/wast_runner.cr -o runner
-#   AWSM_OPT_LEVEL=Oz python3 AWSM_CORE/conformance/run.py runner
+#   AWSM_OPT_LEVEL=Oz python3 AWSM_CORE/conformance/run.py runner --removed nop
 require "awsm"
 require "awsm-opt"
 
