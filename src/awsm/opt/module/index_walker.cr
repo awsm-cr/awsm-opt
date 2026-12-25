@@ -37,6 +37,7 @@ module Awsm::Opt
       AST::BrInstruction, AST::BrTableInstruction,
       AST::I32ConstInstruction, AST::I64ConstInstruction, AST::F32ConstInstruction, AST::F64ConstInstruction,
       AST::SimdInstruction, AST::SimdConstInstruction, AST::SimdShuffleInstruction, AST::SimdLaneInstruction,
+      AST::AtomicFenceInstruction,
     ]
 
     # Instruction classes handled one by one in `#instruction`.
@@ -49,6 +50,7 @@ module Awsm::Opt
       AST::TableGrowInstruction, AST::TableSizeInstruction, AST::TableFillInstruction,
       AST::MemoryInstruction, AST::MemorySizeGrowInstruction, AST::MemoryInitInstruction, AST::DataDropInstruction,
       AST::MemoryCopyInstruction, AST::MemoryFillInstruction, AST::SimdMemInstruction, AST::SimdMemLaneInstruction,
+      AST::AtomicMemInstruction,
       AST::GcTypeInstruction, AST::GcStructFieldInstruction, AST::GcArrayNewFixedInstruction, AST::GcArraySegInstruction,
       AST::GcArrayCopyInstruction, AST::GcRefCastInstruction, AST::GcBrOnCastInstruction,
     ]
@@ -122,6 +124,8 @@ module Awsm::Opt
         AST::SimdMemInstruction.new(inst.simd_opcode, memarg(inst.memarg))
       when AST::SimdMemLaneInstruction
         AST::SimdMemLaneInstruction.new(inst.simd_opcode, memarg(inst.memarg), inst.lane)
+      when AST::AtomicMemInstruction
+        AST::AtomicMemInstruction.new(inst.atomic_opcode, memarg(inst.memarg))
       when AST::GcTypeInstruction
         AST::GcTypeInstruction.new(inst.gc_opcode, type(inst.type_idx))
       when AST::GcStructFieldInstruction
