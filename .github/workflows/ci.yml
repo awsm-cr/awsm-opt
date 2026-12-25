@@ -21,6 +21,7 @@ jobs:
   format:
     name: Format check
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout code
@@ -37,6 +38,7 @@ jobs:
   test:
     name: Specs
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout code
@@ -59,6 +61,7 @@ jobs:
   conformance:
     name: Testsuite
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout code
@@ -88,6 +91,7 @@ jobs:
   engine:
     name: Testsuite in awsm (${{ matrix.level }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
