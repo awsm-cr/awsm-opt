@@ -135,6 +135,7 @@ jobs:
         run: |
           python3 conformance/run.py runner
           python3 conformance/run.py runner --suite threads
+          python3 conformance/run.py runner --suite shared-everything
 
   fuzz:
     name: Fuzzing
