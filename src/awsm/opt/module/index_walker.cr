@@ -25,6 +25,7 @@ module Awsm::Opt
     abstract def index(space : IndexSpace, index : UInt32) : UInt32
 
     def expression(expression : AST::Expression) : AST::Expression
+      Work.spend(expression.size)
       expression.map { |instruction| instruction(instruction).as(AST::Instruction) }
     end
 

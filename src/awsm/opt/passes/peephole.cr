@@ -45,6 +45,7 @@ module Awsm::Opt
     end
 
     private def optimize_expression(expr : AST::Expression) : {AST::Expression, Int32}
+      Work.spend(expr.size)
       result = Array(AST::Instruction).new(expr.size)
       changes = 0
       i = 0

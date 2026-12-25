@@ -130,6 +130,7 @@ module Awsm::Opt
 
       # Charges *entry_cost* on top of the first run of instructions.
       def instrument(body : AST::Expression, entry_cost : Int64 = 0_i64) : AST::Expression
+        Work.spend(body.size)
         result = AST::Expression.new
         start = 0
         cost = entry_cost

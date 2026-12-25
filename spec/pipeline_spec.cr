@@ -107,4 +107,15 @@ describe Awsm::Opt::PassPipeline do
     mod.functions[0].body.size.should eq(1)
     mod.functions[0].body[0].as(Awsm::AST::I32ConstInstruction).value.should eq(42)
   end
+
+  it "stops at a limit on work" do
+    source = "(module (func (export \"f\") #{"i32.const 1 drop " * 20_000}))"
+    limit = Awsm::WorkLimit.new
+    limit.apply { Awsm::Opt.optimize(Awsm::Text::Parser.parse(source)) }
+    parsed = Awsm::Text::Parser.parse(source)
+    expect_raises(Awsm::Error::WorkLimitExceeded) do
+      Awsm::WorkLimit.new(30_000_u64).apply { Awsm::Opt.optimize(parsed, validate: false) }
+    end
+    limit.used.should be > 80_000
+  end
 end
