@@ -8,3 +8,4 @@ spec/fixtures/
 shard.override.yml
 /conformance/.work/
 /optimize
+__pycache__/
