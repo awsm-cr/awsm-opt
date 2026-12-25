@@ -132,4 +132,6 @@ jobs:
         working-directory: awsm
         env:
           AWSM_OPT_LEVEL: ${{ matrix.level }}
-        run: python3 conformance/run.py runner
+        run: |
+          python3 conformance/run.py runner
+          python3 conformance/run.py runner --suite threads
