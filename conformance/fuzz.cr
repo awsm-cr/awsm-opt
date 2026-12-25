@@ -1,4 +1,4 @@
-# Optimizes modules and compares what they do before and after. Driven by fuzz.py.
+# Optimizes modules and compares what they do before and after. Driven by run_fuzz.cr.
 #
 #   fuzz OUTPUT_DIR MODULE...
 #
@@ -9,7 +9,7 @@ require "awsm"
 require "awsm-opt"
 include Awsm
 
-# How modules are rewritten. The last three run passes alone or in another order.
+# How modules are rewritten. run_fuzz.cr has a list of these as well. The last three run passes alone or in another order.
 MODES = {
   "O1"        => ->(mod : AST::Module) { Opt.optimize(mod, Opt::OptLevel::O1); nil },
   "O2"        => ->(mod : AST::Module) { Opt.optimize(mod, Opt::OptLevel::O2); nil },

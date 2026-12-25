@@ -83,10 +83,12 @@ jobs:
           echo "$PWD/tools" >> "$GITHUB_PATH"
 
       - name: Build
-        run: crystal build --release conformance/optimize.cr -o optimize
+        run: |
+          crystal build --release conformance/optimize.cr -o optimize
+          crystal build conformance/run.cr -o run
 
       - name: Run
-        run: python3 conformance/gate.py ./optimize
+        run: ./run ./optimize
 
   engine:
     name: Testsuite in awsm (${{ matrix.level }})
@@ -127,15 +129,16 @@ jobs:
         run: |
           export CRYSTAL_PATH="lib:src:../awsm-opt/src:$(crystal env CRYSTAL_PATH)"
           crystal build --release ../awsm-opt/conformance/optimized_runner.cr conformance/wast_runner.cr -o runner
+          crystal build conformance/run.cr -o run_testsuite
 
       - name: Run
         working-directory: awsm
         env:
           AWSM_OPT_LEVEL: ${{ matrix.level }}
         run: |
-          python3 conformance/run.py runner --removed nop
-          python3 conformance/run.py runner --suite threads
-          python3 conformance/run.py runner --suite shared-everything
+          ./run_testsuite runner --removed nop
+          ./run_testsuite runner --suite threads
+          ./run_testsuite runner --suite shared-everything
 
   fuzz:
     name: Fuzzing
@@ -171,9 +174,10 @@ jobs:
       - name: Build
         working-directory: awsm
         run: |
-          export CRYSTAL_PATH="lib:src:../awsm-opt/src:$(crystal env CRYSTAL_PATH)"
+          export CRYSTAL_PATH="lib:src:../awsm-opt/src:..:$(crystal env CRYSTAL_PATH)"
           crystal build --release ../awsm-opt/conformance/fuzz.cr -o fuzz
+          crystal build ../awsm-opt/conformance/run_fuzz.cr -o run_fuzz
 
       # The modules are different in every run, and the same if it is repeated.
       - name: Run
-        run: python3 awsm-opt/conformance/fuzz.py awsm/fuzz --awsm awsm/conformance --seed $((GITHUB_RUN_NUMBER * 1000)) --count 600
+        run: awsm/run_fuzz awsm/fuzz --seed $((GITHUB_RUN_NUMBER * 1000)) --count 600

@@ -98,19 +98,20 @@ crystal tool format --check
 crystal docs
 ```
 
-`conformance/gate.py` optimizes every valid module of the official testsuite at every level and with gas metering, validates the results with `wasm-tools`, and runs the scripts with them in `wasmtime`:
+`conformance/run.cr` optimizes every valid module of the official testsuite at every level and with gas metering, validates the results with `wasm-tools`, and runs the scripts with them in `wasmtime`:
 
 ```bash
 crystal build --release conformance/optimize.cr -o optimize
-python3 conformance/gate.py ./optimize
+crystal run conformance/run.cr -- ./optimize
 ```
 
-`conformance/fuzz.py` rewrites random modules in seven ways. The results have to be valid for `wasm-tools`, and do the same as the originals in awsm and `wasmtime`. It needs a checkout of [`awsm`](https://github.com/awsm-cr/awsm) with its dependencies:
+`conformance/run_fuzz.cr` rewrites random modules in seven ways. The results have to be valid for `wasm-tools`, and do the same as the originals in awsm and `wasmtime`. It needs a checkout of [`awsm`](https://github.com/awsm-cr/awsm) with its dependencies:
 
 ```bash
 cd ../awsm
-CRYSTAL_PATH="lib:src:../awsm-opt/src:$(crystal env CRYSTAL_PATH)" crystal build --release ../awsm-opt/conformance/fuzz.cr -o fuzz
-python3 ../awsm-opt/conformance/fuzz.py ./fuzz --awsm conformance --seed 1 --count 1000
+export CRYSTAL_PATH="lib:src:../awsm-opt/src:..:$(crystal env CRYSTAL_PATH)"
+crystal build --release ../awsm-opt/conformance/fuzz.cr -o fuzz
+crystal run ../awsm-opt/conformance/run_fuzz.cr -- ./fuzz --seed 1 --count 1000
 ```
 
 ## License
