@@ -10,16 +10,16 @@ private def atomics(mod : Awsm::AST::Module) : Array(String)
 end
 
 # Every atomic instruction with operands that invite optimization, and a result
-# that nobody uses. `pause` is not part of the threads proposal.
-private OPCODES    = Awsm::AST::AtomicOpcode.values.reject(&.pause?)
+# that nobody uses. `pause` and `publish` are not part of the threads proposal.
+private OPCODES    = Awsm::AST::AtomicOpcode.values.reject { |opcode| opcode.pause? || opcode.publish? }
 private EVERYTHING = OPCODES.join('\n') do |opcode|
   value = "(#{opcode.value_type}.const 0)"
   code = case opcode.operation
-         in .fence?, .pause? then ""
-         in .load?           then "(i32.const 0)"
-         in .store?          then "(i32.const 0) #{value}"
-         in .wait?           then "(i32.const 0) #{value} (i64.const 0)"
-         in .cmpxchg?        then "(i32.const 0) #{value} #{value}"
+         in .fence?, .pause?, .publish? then ""
+         in .load?                      then "(i32.const 0)"
+         in .store?                     then "(i32.const 0) #{value}"
+         in .wait?                      then "(i32.const 0) #{value} (i64.const 0)"
+         in .cmpxchg?                   then "(i32.const 0) #{value} #{value}"
          in .notify?, .add?, .sub?, .and?, .or?, .xor?, .xchg?
            "(i32.const 0) #{value}"
          end

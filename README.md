@@ -18,7 +18,9 @@ Pure-Crystal WebAssembly-to-WebAssembly binary optimizer and transformer (a ligh
   - **`StripCustomSectionsPass`**: Strips debug and name sections, or all custom sections
   - **`GasMeteringPass`**: Makes code pay for the instructions it runs, and for the data bulk instructions process, from an `i64` global that the module exports or imports
 
-Atomic instructions and fences of the threads proposal are never removed, and nothing moves across them. The same goes for those of the shared-everything-threads proposal on globals, tables, structs and arrays.
+Atomic instructions and fences of the threads proposal are never removed, and nothing moves across them. The same goes for those of the shared-everything-threads proposal on globals, tables, structs and arrays, `publish`, and everything about wait queues.
+
+Waiting costs what an access costs, no matter how long it takes. To limit that, use the `max_instructions` of the runtime or interrupt the store.
 
 Custom sections that address code by offset (`.debug_*`, `sourceMappingURL`, `metadata.code.*`) are dropped as soon as code changes. Relocatable object files are rejected; link them first.
 

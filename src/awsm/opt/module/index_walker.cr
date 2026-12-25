@@ -38,7 +38,7 @@ module Awsm::Opt
       AST::BrInstruction, AST::BrTableInstruction,
       AST::I32ConstInstruction, AST::I64ConstInstruction, AST::F32ConstInstruction, AST::F64ConstInstruction,
       AST::SimdInstruction, AST::SimdConstInstruction, AST::SimdShuffleInstruction, AST::SimdLaneInstruction,
-      AST::AtomicFenceInstruction, AST::AtomicPauseInstruction,
+      AST::AtomicFenceInstruction, AST::AtomicPauseInstruction, AST::PublishInstruction,
     ]
 
     # Instruction classes handled one by one in `#instruction`.
@@ -51,7 +51,7 @@ module Awsm::Opt
       AST::TableGrowInstruction, AST::TableSizeInstruction, AST::TableFillInstruction,
       AST::MemoryInstruction, AST::MemorySizeGrowInstruction, AST::MemoryInitInstruction, AST::DataDropInstruction,
       AST::MemoryCopyInstruction, AST::MemoryFillInstruction, AST::SimdMemInstruction, AST::SimdMemLaneInstruction,
-      AST::AtomicMemInstruction, AST::AtomicObjectInstruction,
+      AST::AtomicMemInstruction, AST::AtomicObjectInstruction, AST::WaitQueueInstruction,
       AST::GcTypeInstruction, AST::GcStructFieldInstruction, AST::GcArrayNewFixedInstruction, AST::GcArraySegInstruction,
       AST::GcArrayCopyInstruction, AST::GcRefCastInstruction, AST::GcBrOnCastInstruction,
     ]
@@ -126,7 +126,7 @@ module Awsm::Opt
       when AST::SimdMemLaneInstruction
         AST::SimdMemLaneInstruction.new(inst.simd_opcode, memarg(inst.memarg), inst.lane)
       when AST::AtomicMemInstruction
-        AST::AtomicMemInstruction.new(inst.atomic_opcode, memarg(inst.memarg))
+        AST::AtomicMemInstruction.new(inst.atomic_opcode, memarg(inst.memarg), inst.ordering)
       when AST::AtomicObjectInstruction
         index = case inst.object_opcode.place
                 in .global?          then global(inst.index)
@@ -134,6 +134,15 @@ module Awsm::Opt
                 in .struct?, .array? then type(inst.index)
                 end
         AST::AtomicObjectInstruction.new(inst.object_opcode, inst.ordering, index, inst.field_idx)
+      when AST::WaitQueueInstruction
+        index = case inst.wait_opcode.place
+                in Nil               then return inst
+                in .global?          then global(inst.index)
+                in .table?           then table(inst.index)
+                in .memory?          then memory(inst.index)
+                in .struct?, .array? then type(inst.index)
+                end
+        AST::WaitQueueInstruction.new(inst.wait_opcode, index, inst.field_idx)
       when AST::GcTypeInstruction
         AST::GcTypeInstruction.new(inst.gc_opcode, type(inst.type_idx))
       when AST::GcStructFieldInstruction
@@ -251,7 +260,7 @@ module Awsm::Opt
     end
 
     private def global_type(type : Types::GlobalType) : Types::GlobalType
-      Types::GlobalType.new(value_type(type.value_type), type.mutable, type.shared?)
+      Types::GlobalType.new(value_type(type.value_type), type.mutable, type.shared?, type.thread_local?)
     end
 
     private def memarg(memarg : AST::MemArg) : AST::MemArg
