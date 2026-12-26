@@ -32,6 +32,7 @@ Add `awsm-opt` to your `shard.yml`:
 dependencies:
   awsm-opt:
     github: awsm-cr/awsm-opt
+    version: ~> 0.1.0
 ```
 
 Run `shards install`.

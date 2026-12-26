@@ -4,20 +4,25 @@ version: 0.1.0
 authors:
   - Stephen Belanger <admin@stephenbelanger.com>
 
-crystal: '>= 1.18.2'
+crystal: '>= 1.22.0'
 
 dependencies:
   awsm-ast:
     github: awsm-cr/awsm-ast
+    version: ~> 0.1.0
   awsm-wasm:
     github: awsm-cr/awsm-wasm
+    version: ~> 0.1.0
   awsm-validator:
     github: awsm-cr/awsm-validator
+    version: ~> 0.1.0
 
 development_dependencies:
   awsm-wast:
     github: awsm-cr/awsm-wast
+    version: ~> 0.1.0
   awsm-runtime:
     github: awsm-cr/awsm-runtime
+    version: ~> 0.1.0
 
 license: MIT
